@@ -9,6 +9,9 @@ No accounts · No cloud · No subscriptions · Zero runtime dependencies
 
 [**Live Demo ↗**](https://miguelrm90.github.io/ances-tree/) · [**Design Docs**](docs/README.md) · **English** · [**Español**](README.es.md)
 
+[![Live Demo](https://img.shields.io/badge/%E2%96%B6%20Live%20Demo-Open%20App-2f6b4f?style=for-the-badge)](https://miguelrm90.github.io/ances-tree/)
+
+[![Deploy to GitHub Pages](https://github.com/MiguelRM90/ances-tree/actions/workflows/deploy.yml/badge.svg)](https://github.com/MiguelRM90/ances-tree/actions/workflows/deploy.yml)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-2e6f40?style=flat-square)](package.json)
 [![Browser Tests](<https://img.shields.io/badge/tests-334%20passing%20(Chromium)-2e6f40?style=flat-square>)](test/)
 [![Architecture](https://img.shields.io/badge/stack-Vanilla%20JS%20%2B%20Web%20Components-1f5e3b?style=flat-square)](docs/architecture.md)
@@ -102,6 +105,24 @@ Capability-detected persistence ([`backend.js`](src/storage/backend.js)) with ze
 
 ---
 
+## Try It in One Click
+
+1. Open the [**Live Demo**](https://miguelrm90.github.io/ances-tree/) in any modern desktop or mobile browser.
+2. Click **"Try with a sample family"** on the welcome screen to immediately explore a 5-generation family archive with Spanish dual surnames, uncertain historical dates (`ABT`, `BET…AND`), adoptive lineage, and automatic consanguinity detection.
+3. **Install as an Offline PWA**:
+   - **Desktop (Chrome / Edge)**: Click the install icon in the address bar. Uses native `DISK` mode to read and write directly to a folder on your computer.
+   - **Mobile (iOS Safari / Android Chrome)**: Tap _Share → Add to Home Screen_ (iOS) or _Install App_ (Android). Uses `BROWSER` mode (Origin Private File System) with 1-click streaming `.zip` export.
+
+<details>
+<summary><strong>📱 Scan QR Code to open on your phone</strong></summary>
+<br />
+<div align="center">
+  <img src="docs/assets/qr-demo.png" alt="QR Code for AncesTree Live Demo" width="240" />
+</div>
+</details>
+
+---
+
 ## Archive Structure on Disk
 
 Whether stored in a folder on your desktop or exported as a `.zip` from your phone, every AncesTree archive has the exact same open, human-readable layout:
@@ -120,26 +141,44 @@ Navarro-Garcia-Family/
 
 ## Layered Architecture
 
-```text
-┌───────────────────────────────────────────────────────────────────┐
-│  UI Layer (src/ui/)                                               │
-│  Native Web Components, Shadow DOM, Constructable Stylesheets     │
-└─────────────────────────────────┬─────────────────────────────────┘
-                                  │ CustomEvents ↑ / Properties ↓
-                                  ▼
-┌───────────────────────────────────────────────────────────────────┐
-│  Store Layer (src/store/)                                         │
-│  Reactive singleton (EventTarget), Undo/Redo stack, Focus trail   │
-└───────────────┬───────────────────────────────────┬───────────────┘
-                │ Pure data                         │ Plain objects
-                ▼                                   ▼
-┌───────────────────────────────┐   ┌───────────────────────────────┐
-│  Domain Layer (src/domain/)   │   │  Storage Layer (src/storage/) │
-│  100% pure functions:         │   │  DISK (File System Access) &  │
-│  Model, Dates, Graph, Layout, │   │  BROWSER (OPFS), Streaming    │
-│  Validation, GEDCOM 5.5.1     │   │  ZIP, SHA-256 Media, IDB      │
-└───────────────────────────────┘   └───────────────────────────────┘
+```mermaid
+flowchart TD
+    UI["<b>UI Layer</b> (src/ui/)<br/>Native Web Components · Shadow DOM · adoptedStyleSheets"]
+    STORE["<b>Store Layer</b> (src/store/)<br/>Reactive EventTarget singleton · Undo/Redo stack · Focus trail"]
+    DOMAIN["<b>Domain Layer</b> (src/domain/)<br/>100% Pure Functions · Layout · Dates · Validation · GEDCOM 5.5.1"]
+    STORAGE["<b>Storage Layer</b> (src/storage/)<br/>DISK (File System Access) · BROWSER (OPFS) · Streaming ZIP · IDB"]
+
+    UI -->|"Dispatches actions / reads state"| STORE
+    STORE -->|"Pure data structures"| DOMAIN
+    STORE -->|"Plain serializable objects"| STORAGE
 ```
+
+| Layer       | Directory                     | Responsibility & Architectural Contract                                                                                                                                                                |
+| :---------- | :---------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **UI**      | [`src/ui/`](src/ui)           | Custom elements (`tree-canvas`, `person-card`, `person-editor`, `review-panel`), keyboard roving `tabindex`, constructable stylesheets. Never calls `storage/` directly.                               |
+| **Store**   | [`src/store/`](src/store)     | Single source of truth (`store.js`, `actions.js`), in-memory mutation pipeline, undo/redo history, and debounced persistence coordination.                                                             |
+| **Domain**  | [`src/domain/`](src/domain)   | **100% pure functions** (zero DOM or storage imports enforced by ESLint). Mathematical 2D layout engine, Julian Day interval algebra, non-blocking validation rules, and GEDCOM 5.5.1 parser/exporter. |
+| **Storage** | [`src/storage/`](src/storage) | Capability-detected `DISK` (`FileSystemDirectoryHandle`) and `BROWSER` (OPFS) backends, streaming PKWARE ZIP reader/writer with CRC-32, SHA-256 media deduplication, and EXIF stripping.               |
+
+<details>
+<summary><strong>📂 Source Directory Structure</strong></summary>
+
+```text
+ances-tree/
+├── docs/                   # Complete engineering and design specifications
+├── public/                 # PWA manifest, Service Worker (sw.js), and vector icons
+├── scripts/                # 10,000-person synthetic family generator & benchmark runner
+├── src/
+│   ├── main.js             # Application entrypoint and Service Worker registration
+│   ├── config/             # Centralized limits, layout constants, and i18n (en.js, es.js)
+│   ├── domain/             # Pure logic: model, date, graph, layout, gedcom, validation, sample
+│   ├── storage/            # Persistence: backend, project-store, zip (reader/writer/crc32), opfs, idb
+│   ├── store/              # Centralized reactive state (store.js, actions.js)
+│   └── ui/                 # Web Components (components/) and WCAG-verified tokens (styles/)
+└── test/                   # 334 real-browser tests executed via @web/test-runner in Chromium
+```
+
+</details>
 
 Detailed specifications are maintained in [`docs/`](docs/README.md):
 

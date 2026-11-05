@@ -9,6 +9,9 @@ Sin cuentas · Sin nube · Sin suscripciones · Cero dependencias de runtime
 
 [**Demo en Vivo ↗**](https://miguelrm90.github.io/ances-tree/) · [**Documentación de Diseño**](docs/README.md) · [**English**](README.md) · **Español**
 
+[![Live Demo](https://img.shields.io/badge/%E2%96%B6%20Demo%20en%20Vivo-Abrir%20App-2f6b4f?style=for-the-badge)](https://miguelrm90.github.io/ances-tree/)
+
+[![Deploy to GitHub Pages](https://github.com/MiguelRM90/ances-tree/actions/workflows/deploy.yml/badge.svg)](https://github.com/MiguelRM90/ances-tree/actions/workflows/deploy.yml)
 [![Zero Dependencies](https://img.shields.io/badge/dependencias-0-2e6f40?style=flat-square)](package.json)
 [![Browser Tests](https://img.shields.io/badge/tests-334%20en%20navegador%20real-2e6f40?style=flat-square)](test/)
 [![Architecture](https://img.shields.io/badge/stack-Vanilla%20JS%20%2B%20Web%20Components-1f5e3b?style=flat-square)](docs/architecture.md)
@@ -102,6 +105,24 @@ Persistencia elegida por detección de capacidades ([`backend.js`](src/storage/b
 
 ---
 
+## Pruébalo en un Clic
+
+1. Abre la [**Demo en Vivo**](https://miguelrm90.github.io/ances-tree/) en cualquier navegador moderno de escritorio o móvil.
+2. Pulsa **«Probar con una familia de ejemplo»** en la pantalla de bienvenida para explorar al instante un archivo familiar de 5 generaciones con doble apellido español, fechas históricas difusas (`ABT`, `BET…AND`), filiación adoptiva y detección automática de consanguinidad.
+3. **Instálala como PWA 100% Offline**:
+   - **Escritorio (Chrome / Edge)**: Pulsa el icono de instalación en la barra de direcciones. Usa el modo nativo `DISK` para leer y escribir directamente en una carpeta real de tu disco duro.
+   - **Móvil (Safari en iOS / Chrome en Android)**: Pulsa _Compartir → Añadir a pantalla de inicio_ (iOS) o _Instalar aplicación_ (Android). Usa el modo `BROWSER` (OPFS) con exportación `.zip` en streaming.
+
+<details>
+<summary><strong>📱 Escanear código QR para abrir en el móvil</strong></summary>
+<br />
+<div align="center">
+  <img src="docs/assets/qr-demo.png" alt="Código QR para la Demo en Vivo de AncesTree" width="240" />
+</div>
+</details>
+
+---
+
 ## Estructura del Archivo Familiar en Disco
 
 Tanto si se guarda en una carpeta de tu ordenador como si se exporta en un `.zip` desde el móvil, todo archivo de AncesTree mantiene exactamente la misma estructura abierta y legible:
@@ -120,26 +141,44 @@ Familia-Navarro-Garcia/
 
 ## Arquitectura en Capas
 
-```text
-┌───────────────────────────────────────────────────────────────────┐
-│  Capa UI (src/ui/)                                                │
-│  Web Components nativos, Shadow DOM, Constructable Stylesheets    │
-└─────────────────────────────────┬─────────────────────────────────┘
-                                  │ CustomEvents ↑ / Propiedades ↓
-                                  ▼
-┌───────────────────────────────────────────────────────────────────┐
-│  Capa Store (src/store/)                                          │
-│  Singleton reactivo (EventTarget), pila Undo/Redo, historial foco │
-└───────────────┬───────────────────────────────────┬───────────────┘
-                │ Datos puros                       │ Objetos planos
-                ▼                                   ▼
-┌───────────────────────────────┐   ┌───────────────────────────────┐
-│  Capa Domain (src/domain/)    │   │  Capa Storage (src/storage/)  │
-│  Funciones 100% puras:        │   │  DISK (File System Access) y  │
-│  Modelo, Fechas, Grafo,       │   │  BROWSER (OPFS), Streaming    │
-│  Layout, Validación, GEDCOM   │   │  ZIP, Medios SHA-256, IDB     │
-└───────────────────────────────┘   └───────────────────────────────┘
+```mermaid
+flowchart TD
+    UI["<b>Capa UI</b> (src/ui/)<br/>Web Components nativos · Shadow DOM · adoptedStyleSheets"]
+    STORE["<b>Capa Store</b> (src/store/)<br/>Singleton reactivo EventTarget · Pila Undo/Redo · Historial de foco"]
+    DOMAIN["<b>Capa Domain</b> (src/domain/)<br/>Funciones 100% Puras · Layout · Fechas · Validación · GEDCOM 5.5.1"]
+    STORAGE["<b>Capa Storage</b> (src/storage/)<br/>DISK (File System Access) · BROWSER (OPFS) · Streaming ZIP · IDB"]
+
+    UI -->|"Despacha acciones / lee estado"| STORE
+    STORE -->|"Estructuras de datos puras"| DOMAIN
+    STORE -->|"Objetos planos serializables"| STORAGE
 ```
+
+| Capa        | Directorio                    | Responsabilidad y Contrato Arquitectónico                                                                                                                                                                                           |
+| :---------- | :---------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **UI**      | [`src/ui/`](src/ui)           | Web Components (`tree-canvas`, `person-card`, `person-editor`, `review-panel`), navegación por teclado `roving tabindex` y hojas de estilo adoptadas. Nunca invoca `storage/` directamente.                                         |
+| **Store**   | [`src/store/`](src/store)     | Fuente única de verdad (`store.js`, `actions.js`), pipeline de mutaciones en memoria, pila de deshacer/rehacer y coordinación de guardado con _debounce_.                                                                           |
+| **Domain**  | [`src/domain/`](src/domain)   | **Funciones 100% puras** (cero importaciones del DOM o almacenamiento verificadas por ESLint). Motor matemático 2D de coordenadas, álgebra de intervalos de Día Juliano, validación no bloqueante y parser/exportador GEDCOM 5.5.1. |
+| **Storage** | [`src/storage/`](src/storage) | Backends `DISK` (`FileSystemDirectoryHandle`) y `BROWSER` (OPFS) por detección de capacidades, lector/escritor PKWARE ZIP en streaming con CRC-32, deduplicación multimedia SHA-256 y limpieza de metadatos EXIF.                   |
+
+<details>
+<summary><strong>📂 Estructura de Carpetas del Proyecto</strong></summary>
+
+```text
+ances-tree/
+├── docs/                   # Especificaciones completas de ingeniería y diseño
+├── public/                 # Manifiesto PWA, Service Worker (sw.js) e iconos vectoriales
+├── scripts/                # Generador sintético de 10.000 personas y banco de pruebas
+├── src/
+│   ├── main.js             # Punto de entrada y registro del Service Worker
+│   ├── config/             # Límites centralizados, constantes de layout e i18n (en.js, es.js)
+│   ├── domain/             # Lógica pura: model, date, graph, layout, gedcom, validation, sample
+│   ├── storage/            # Persistencia: backend, project-store, zip (reader/writer/crc32), opfs, idb
+│   ├── store/              # Estado reactivo centralizado (store.js, actions.js)
+│   └── ui/                 # Web Components (components/) y tokens verificados WCAG AA (styles/)
+└── test/                   # 334 tests en navegador Chromium real mediante @web/test-runner
+```
+
+</details>
 
 La documentación técnica completa se encuentra en [`docs/`](docs/README.md):
 
