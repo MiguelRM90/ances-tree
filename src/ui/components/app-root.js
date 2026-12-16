@@ -44,6 +44,13 @@ function formatSaved(iso) {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(when);
 }
 
+/** Legacy 8-bit encodings where characters outside ASCII may be approximated. */
+function isLegacyGedcomEncoding(encoding) {
+  if (!encoding || encoding === 'UNKNOWN') return false;
+  const upper = encoding.toUpperCase();
+  return upper !== 'UTF-8' && upper !== 'UNICODE' && !upper.startsWith('UTF-16');
+}
+
 export class AppRoot extends HTMLElement {
   #main;
   #surface;
@@ -193,9 +200,10 @@ export class AppRoot extends HTMLElement {
           { label: S.toolbar.importZip, action: () => this.#startImport() },
           {
             label: S.toolbar.exportGedcom,
-            action: () => this.#exportGedcom(),
+            action: () => this.#exportGedcom('5.5.1'),
             separatorBefore: true,
           },
+          { label: S.toolbar.exportGedcom7, action: () => this.#exportGedcom('7.0') },
           { label: S.toolbar.importGedcom, action: () => this.#importGedcom() },
         ]),
 
@@ -637,9 +645,9 @@ export class AppRoot extends HTMLElement {
     });
   }
 
-  #exportGedcom() {
+  #exportGedcom(version = '5.5.1') {
     void this.#guarded(async () => {
-      const result = await actions.exportGedcom();
+      const result = await actions.exportGedcom(version);
       if (result.cancelled || !result.ok) return;
 
       // The lossiness is stated every time rather than buried in a document:
@@ -653,33 +661,26 @@ export class AppRoot extends HTMLElement {
   }
 
   /**
-   * A GEDCOM is read whole and turned into a project in memory, then saved
-   * into a folder of its own. It never merges into an open archive: the ids in
-   * a foreign file mean nothing here, so everything would arrive as a
-   * duplicate.
+   * Two-step GEDCOM import: read and show the summary first, then save into a
+   * fresh folder on confirmation so DISK mode has a fresh user gesture for
+   * showDirectoryPicker().
    */
   #importGedcom() {
     void this.#guarded(async () => {
       const result = await actions.beginGedcomImport();
       if (!result) return;
 
-      const saved = await actions.finishGedcomImport(result);
-      if (saved.cancelled) return;
-
-      const detail = [
-        result.warnings.length > 0 ? S.archive.gedcomWarnings(result.warnings.length) : '',
-        result.encoding !== 'UTF-8' ? S.archive.gedcomEncoding(result.encoding) : '',
-        result.counts.media > 0 ? S.archive.gedcomPhotos : '',
-      ]
-        .filter(Boolean)
-        .join(' · ');
-
-      this.#notices.show({
-        severity: result.warnings.length > 0 ? 'warning' : 'success',
-        title: S.archive.gedcomRead(result.counts),
-        detail,
-      });
+      this.#pendingImport = { kind: 'gedcom', result };
+      this.#ensureImporter().openGedcom(result);
     });
+  }
+
+  #ensureImporter() {
+    if (!this.#importer) {
+      this.#importer = document.createElement('import-dialog');
+      this.shadowRoot.append(this.#importer);
+    }
+    return this.#importer;
   }
 
   #openReview() {
@@ -699,24 +700,58 @@ export class AppRoot extends HTMLElement {
       const inspection = await actions.beginImport();
       if (!inspection) return;
 
-      this.#pendingImport = inspection;
-
-      if (!this.#importer) {
-        this.#importer = document.createElement('import-dialog');
-        this.shadowRoot.append(this.#importer);
-      }
-      this.#importer.open(inspection, store.isOpen);
+      this.#pendingImport = { kind: 'zip', inspection };
+      this.#ensureImporter().open(inspection, store.isOpen);
     });
   }
 
-  #onImportMerge = () => this.#finishImport(actions.finishImportByMerge);
-  #onImportNew = () => this.#finishImport(actions.finishImportAsNew);
+  #onImportMerge = () => {
+    const pending = this.#pendingImport;
+    if (pending?.kind !== 'zip') return;
+    this.#pendingImport = null;
+    this.#finishZipImport(pending.inspection, actions.finishImportByMerge);
+  };
 
-  #finishImport(strategy) {
-    const inspection = this.#pendingImport;
-    if (!inspection) return;
+  #onImportNew = () => {
+    const pending = this.#pendingImport;
+    if (!pending) return;
     this.#pendingImport = null;
 
+    if (pending.kind === 'gedcom') {
+      this.#finishGedcomImport(pending.result);
+    } else {
+      this.#finishZipImport(pending.inspection, actions.finishImportAsNew);
+    }
+  };
+
+  #finishGedcomImport(result) {
+    void this.#guarded(async () => {
+      const saved = await actions.finishGedcomImport(result);
+      if (saved?.cancelled) return;
+
+      if (!saved?.ok) {
+        this.#reportBlocked(saved?.errors);
+        return;
+      }
+
+      const legacyEncoding = isLegacyGedcomEncoding(result.encoding);
+      const detail = [
+        result.warnings.length > 0 ? S.archive.gedcomWarnings(result.warnings.length) : '',
+        legacyEncoding ? S.archive.gedcomEncoding(result.encoding) : '',
+        result.counts.media > 0 ? S.archive.gedcomPhotos : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
+      this.#notices.show({
+        severity: result.warnings.length > 0 || legacyEncoding ? 'warning' : 'success',
+        title: S.archive.gedcomRead(result.counts),
+        detail,
+      });
+    });
+  }
+
+  #finishZipImport(inspection, strategy) {
     void this.#guarded(async () => {
       const result = await strategy(inspection);
       if (result?.cancelled) return;
@@ -791,6 +826,7 @@ export class AppRoot extends HTMLElement {
       el('button', { class: 'primary', text: S.welcome.newProject, attrs: { type: 'button' } }),
       el('button', { text: S.welcome.openProject, attrs: { type: 'button' } }),
       el('button', { text: S.welcome.importArchive, attrs: { type: 'button' } }),
+      el('button', { text: S.welcome.importGedcom, attrs: { type: 'button' } }),
       el('button', { text: S.welcome.trySample, attrs: { type: 'button' } }),
     ];
 
@@ -799,7 +835,8 @@ export class AppRoot extends HTMLElement {
     );
     buttons[1].addEventListener('click', () => this.#run(() => actions.openProject()));
     buttons[2].addEventListener('click', () => this.#startImport());
-    buttons[3].addEventListener('click', () => this.#run(() => actions.openSampleProject(locale)));
+    buttons[3].addEventListener('click', () => this.#importGedcom());
+    buttons[4].addEventListener('click', () => this.#run(() => actions.openSampleProject(locale)));
 
     if (last) {
       const reopen = el('button', {
@@ -862,6 +899,9 @@ export class AppRoot extends HTMLElement {
     const importZip = el('button', { text: S.welcome.importArchive, attrs: { type: 'button' } });
     importZip.addEventListener('click', () => this.#startImport());
 
+    const importGedcom = el('button', { text: S.welcome.importGedcom, attrs: { type: 'button' } });
+    importGedcom.addEventListener('click', () => this.#importGedcom());
+
     const trySample = el('button', { text: S.welcome.trySample, attrs: { type: 'button' } });
     trySample.addEventListener('click', () => this.#run(() => actions.openSampleProject(locale)));
 
@@ -889,6 +929,7 @@ export class AppRoot extends HTMLElement {
             children: [
               el('div', { class: 'named', children: [name, create] }),
               importZip,
+              importGedcom,
               trySample,
             ],
           }),

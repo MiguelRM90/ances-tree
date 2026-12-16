@@ -18,6 +18,12 @@ import {
 } from '../src/domain/model/factories.js';
 import { parseDate } from '../src/domain/date/parse.js';
 import { displayName } from '../src/domain/graph/queries.js';
+import { buildIndexes } from '../src/domain/graph/indexes.js';
+import { validateBlocking } from '../src/domain/validation/engine.js';
+import { S } from '../src/config/strings.js';
+import { store } from '../src/store/store.js';
+import { removeBrowserFolder } from '../src/storage/opfs.js';
+import '../src/ui/components/app-root.js';
 import {
   minimalFamily,
   mixedAdoptionFamily,
@@ -874,5 +880,351 @@ describe('GEDCOM round trip', () => {
       caption: 'Partida bautismal',
     });
     expect(restored.media[1].takenDate?.raw).to.equal('15 MAR 1875');
+  });
+});
+
+async function waitFor(predicate, timeoutMs = 3000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const value = predicate();
+    if (value) return value;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('Timed out waiting for condition');
+}
+
+describe('Welcome screen GEDCOM import flow', function () {
+  this.timeout(10_000);
+
+  let root = null;
+  let realDirPicker;
+  let realOpenPicker;
+  let prevStorageExplained;
+  const createdFolders = [];
+
+  beforeEach(() => {
+    realDirPicker = Object.getOwnPropertyDescriptor(window, 'showDirectoryPicker');
+    realOpenPicker = Object.getOwnPropertyDescriptor(window, 'showOpenFilePicker');
+    prevStorageExplained = window.localStorage.getItem('ancestree.browserStorageExplained');
+    window.localStorage.setItem('ancestree.browserStorageExplained', '1');
+    if (store.isOpen) store.close();
+  });
+
+  afterEach(async () => {
+    if (store.directoryHandle?.name) {
+      createdFolders.push(store.directoryHandle.name);
+    }
+    if (store.isOpen) store.close();
+    root?.remove();
+    root = null;
+
+    if (prevStorageExplained === null) {
+      window.localStorage.removeItem('ancestree.browserStorageExplained');
+    } else {
+      window.localStorage.setItem('ancestree.browserStorageExplained', prevStorageExplained);
+    }
+
+    if (realDirPicker) Object.defineProperty(window, 'showDirectoryPicker', realDirPicker);
+    else delete window.showDirectoryPicker;
+
+    if (realOpenPicker) Object.defineProperty(window, 'showOpenFilePicker', realOpenPicker);
+    else delete window.showOpenFilePicker;
+
+    while (createdFolders.length > 0) {
+      await removeBrowserFolder(createdFolders.pop()).catch(() => {});
+    }
+  });
+
+  async function mountWelcome({ browserMode = false } = {}) {
+    if (browserMode) {
+      Object.defineProperty(window, 'showDirectoryPicker', {
+        value: undefined,
+        configurable: true,
+      });
+    }
+    root = document.createElement('app-root');
+    document.body.append(root);
+    return waitFor(() =>
+      Array.from(root.shadowRoot.querySelectorAll('.surface .actions button')).find(
+        (btn) => btn.textContent === S.welcome.importGedcom,
+      ),
+    );
+  }
+
+  async function runWelcomeImport(gedcomText, fileName) {
+    Object.defineProperty(window, 'showOpenFilePicker', {
+      value: async () => [{ getFile: async () => new File([gedcomText], fileName) }],
+      configurable: true,
+    });
+
+    const importBtn = await mountWelcome({ browserMode: true });
+    importBtn.click();
+
+    const importer = await waitFor(() => {
+      const el = root.shadowRoot.querySelector('import-dialog');
+      return el?.shadowRoot?.querySelector('dialog')?.open ? el : null;
+    });
+
+    const asNewBtn = Array.from(importer.shadowRoot.querySelectorAll('button.choice')).find(
+      (btn) => btn.querySelector('.label')?.textContent === S.archive.openAsNew,
+    );
+    asNewBtn.click();
+
+    await waitFor(() => store.isOpen);
+    const notice = await waitFor(() =>
+      root.shadowRoot.querySelector('app-notice')?.shadowRoot?.querySelector('.notice'),
+    );
+
+    return { importer, notice };
+  }
+
+  it('offers Import a GEDCOM on the welcome screen in DISK mode', async () => {
+    const button = await mountWelcome({ browserMode: false });
+    expect(button).to.not.equal(undefined);
+    expect(button.textContent).to.equal(S.welcome.importGedcom);
+  });
+
+  it('imports a GEDCOM 5.5.1 file end-to-end from the welcome screen into OPFS', async () => {
+    const { notice } = await runWelcomeImport(MINIMAL, 'OfficialSample.ged');
+
+    expect(store.isOpen).to.equal(true);
+    expect(store.project.project.title).to.equal('OfficialSample');
+    expect(store.project.persons).to.have.lengthOf(3);
+    expect(store.project.unions).to.have.lengthOf(1);
+    expect(notice.classList.contains('success')).to.equal(true);
+  });
+
+  it('does not emit a false encoding warning for GEDCOM 7.0 without 1 CHAR', async () => {
+    const ged7 = ged(
+      '0 HEAD',
+      '1 GEDC',
+      '2 VERS 7.0',
+      '0 @I1@ INDI',
+      '1 NAME Test /User/',
+      '1 SEX M',
+      '0 TRLR',
+    );
+    const { notice } = await runWelcomeImport(ged7, 'Official70.ged');
+
+    expect(store.isOpen).to.equal(true);
+    expect(notice.classList.contains('success')).to.equal(true);
+    expect(notice.querySelector('.detail')).to.equal(null);
+  });
+
+  it('emits an encoding warning for legacy ANSEL GEDCOM files', async () => {
+    const ansel = ged(
+      '0 HEAD',
+      '1 GEDC',
+      '2 VERS 5.5.1',
+      '1 CHAR ANSEL',
+      '0 @I1@ INDI',
+      '1 NAME Test /User/',
+      '1 SEX M',
+      '0 TRLR',
+    );
+    const { notice } = await runWelcomeImport(ansel, 'LegacyAnsel.ged');
+
+    expect(store.isOpen).to.equal(true);
+    expect(notice.classList.contains('warning')).to.equal(true);
+    expect(notice.querySelector('.detail')?.textContent).to.include('ANSEL');
+  });
+});
+
+describe('GEDCOM 7.0 specification compliance', () => {
+  it('ignores @VOID@ pointers cleanly without emitting warnings', () => {
+    const { project, warnings, counts } = importGedcom(
+      ged(
+        '0 HEAD',
+        '1 GEDC',
+        '2 VERS 7.0',
+        '0 @I1@ INDI',
+        '1 NAME Ada /Lovelace/',
+        '1 FAMC @VOID@',
+        '2 PEDI FOSTER',
+        '1 FAMS @VOID@',
+        '1 SNOTE @VOID@',
+        '1 OBJE @VOID@',
+        '1 ADOP',
+        '2 FAMC @VOID@',
+        '3 ADOP BOTH',
+        '0 @F1@ FAM',
+        '1 HUSB @I1@',
+        '1 WIFE @VOID@',
+        '1 CHIL @VOID@',
+        '0 TRLR',
+      ),
+    );
+
+    expect(warnings).to.eql([]);
+    expect(counts).to.eql({ persons: 1, unions: 0, parentChildren: 0, media: 0 });
+    expect(project.persons[0].notes).to.equal('');
+  });
+
+  it('does not collide unaddressable 0 INDI records with parentless FAM records', () => {
+    const { project, warnings } = importGedcom(
+      ged(
+        '0 HEAD',
+        '1 GEDC',
+        '2 VERS 7.0',
+        '0 @I1@ INDI',
+        '1 NAME Child /Known/',
+        '1 FAMC @F2@',
+        '0 @F2@ FAM',
+        '1 MARR',
+        '2 DATE 1998',
+        '1 CHIL @I1@',
+        '0 INDI',
+        '1 BIRT',
+        '2 DATE 1850',
+        '1 DEAT',
+        '2 DATE 1920',
+        '0 TRLR',
+      ),
+    );
+
+    expect(warnings).to.eql([]);
+    expect(project.persons).to.have.lengthOf(2);
+    expect(project.unions).to.have.lengthOf(0);
+    expect(project.parentChildren).to.have.lengthOf(0);
+    expect(project.persons[1].isPlaceholder).to.equal(false);
+    expect(validateBlocking(buildIndexes(project))).to.eql([]);
+  });
+
+  it('unescapes only leading @@ in GEDCOM 7.0 while preserving mid-string @@', () => {
+    const { project, warnings } = importGedcom(
+      ged(
+        '0 HEAD',
+        '1 GEDC',
+        '2 VERS 7.0',
+        '0 @I1@ INDI',
+        '1 NAME Test /User/',
+        '1 NOTE me@example.com is an email.',
+        '2 CONT @@me and @I are handles.',
+        '2 CONT @@@@@ has four @ characters where only the first is escaped.',
+        '0 TRLR',
+      ),
+    );
+
+    expect(warnings).to.eql([]);
+    expect(project.persons[0].notes).to.equal(
+      'me@example.com is an email.\n@me and @I are handles.\n@@@@ has four @ characters where only the first is escaped.',
+    );
+  });
+
+  it('resolves GEDCOM 7.0 SNOTE shared notes on individuals and families', () => {
+    const { project, warnings } = importGedcom(
+      ged(
+        '0 HEAD',
+        '1 GEDC',
+        '2 VERS 7.0',
+        '0 @N1@ SNOTE Shared note text',
+        '0 @I1@ INDI',
+        '1 NAME Alice /Smith/',
+        '1 SNOTE @N1@',
+        '0 @I2@ INDI',
+        '1 NAME Bob /Jones/',
+        '0 @F1@ FAM',
+        '1 HUSB @I2@',
+        '1 WIFE @I1@',
+        '1 SNOTE @N1@',
+        '0 TRLR',
+      ),
+    );
+
+    expect(warnings).to.eql([]);
+    expect(project.persons[0].notes).to.equal('Shared note text');
+    expect(project.unions[0].notes).to.equal('Shared note text');
+  });
+
+  it('honours FAMC STAT (CHALLENGED / DISPROVEN) and ADOP.FAMC.ADOP per-parent pedigree', () => {
+    const { project, warnings } = importGedcom(
+      ged(
+        '0 HEAD',
+        '1 GEDC',
+        '2 VERS 7.0',
+        '0 @I1@ INDI',
+        '1 NAME Father /One/',
+        '0 @I2@ INDI',
+        '1 NAME Mother /Two/',
+        '0 @I3@ INDI',
+        '1 NAME Child /One/',
+        '1 FAMC @F1@',
+        '2 PEDI BIRTH',
+        '2 STAT CHALLENGED',
+        '1 ADOP',
+        '2 FAMC @F1@',
+        '3 ADOP WIFE',
+        '0 @I4@ INDI',
+        '1 NAME Disproven /Child/',
+        '1 FAMC @F1@',
+        '2 PEDI BIRTH',
+        '2 STAT DISPROVEN',
+        '0 @F1@ FAM',
+        '1 HUSB @I1@',
+        '1 WIFE @I2@',
+        '1 CHIL @I3@',
+        '1 CHIL @I4@',
+        '0 TRLR',
+      ),
+    );
+
+    expect(warnings).to.eql([]);
+    expect(project.parentChildren).to.have.lengthOf(2);
+
+    const fatherLink = project.parentChildren.find((l) => l.parentId === project.persons[0].id);
+    const motherLink = project.parentChildren.find((l) => l.parentId === project.persons[1].id);
+    expect(fatherLink.type).to.equal(ParentType.BIOLOGICAL);
+    expect(fatherLink.certainty).to.equal(Certainty.DISPUTED);
+    expect(motherLink.type).to.equal(ParentType.ADOPTED);
+    expect(motherLink.certainty).to.equal(Certainty.DISPUTED);
+  });
+
+  it('preserves a dateless divorce (1 DIV Y) across GEDCOM export and re-import', () => {
+    const p1 = person('Alice', { sex: Sex.FEMALE, born: '1970' });
+    const p2 = person('Bob', { sex: Sex.MALE, born: '1970' });
+    const union = createUnion({
+      partner1Id: p1.id,
+      partner2Id: p2.id,
+      type: UnionType.MARRIED,
+      startDate: parseDate('1995'),
+      endDate: parseDate(''),
+    });
+
+    const gedText = exportGedcom(makeProject({ persons: [p1, p2], unions: [union] }));
+    expect(gedText).to.include('1 DIV Y\r\n');
+
+    const { project: restored, warnings } = importGedcom(gedText);
+    expect(warnings).to.eql([]);
+    expect(restored.unions[0].endDate).to.not.equal(null);
+    expect(restored.unions[0].endDate.raw).to.equal('');
+  });
+
+  it('round-trips mixed biological and adoptive parents losslessly in GEDCOM 7.0 via ADOP.FAMC.ADOP', () => {
+    const { data } = mixedAdoptionFamily();
+    const ged7 = exportGedcom(data, { version: '7.0' });
+    const { project: restored, warnings } = importGedcom(ged7);
+
+    expect(warnings).to.eql([]);
+    const types = restored.parentChildren.map((l) => l.type).sort();
+    expect(types).to.eql([ParentType.ADOPTED, ParentType.BIOLOGICAL]);
+  });
+
+  it('round-trips DATE.PHRASE and GEDCOM 7.0 custom calendar dates cleanly', () => {
+    const p1 = person('Ana', { sex: Sex.FEMALE });
+    p1.birth = { date: parseDate('Spring of 1880'), place: 'Sevilla' };
+    const p2 = person('');
+    p2.firstName = '';
+    p2.lastName = '';
+    p2.birth = { date: parseDate('BET FRENCH_R 2 _JOUR 8 AND _CALENDRIER 4 COMP 8'), place: '' };
+
+    const ged7 = exportGedcom(makeProject({ persons: [p1, p2] }), { version: '7.0' });
+    const { project: restored, warnings } = importGedcom(ged7);
+
+    expect(warnings).to.eql([]);
+    expect(restored.persons[0].birth.date.raw).to.equal('Spring of 1880');
+    expect(restored.persons[1].birth.date.raw).to.equal(
+      'BET FRENCH_R 2 _JOUR 8 AND _CALENDRIER 4 COMP 8',
+    );
+    expect(restored.persons[1].isPlaceholder).to.equal(false);
   });
 });

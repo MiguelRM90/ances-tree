@@ -13,7 +13,7 @@ Sin cuentas · Sin nube · Sin suscripciones · Cero dependencias de runtime
 
 [![Deploy to GitHub Pages](https://github.com/MiguelRM90/ances-tree/actions/workflows/deploy.yml/badge.svg)](https://github.com/MiguelRM90/ances-tree/actions/workflows/deploy.yml)
 [![Zero Dependencies](https://img.shields.io/badge/dependencias-0-2e6f40?style=flat-square)](package.json)
-[![Browser Tests](https://img.shields.io/badge/tests-334%20en%20navegador%20real-2e6f40?style=flat-square)](test/)
+[![Browser Tests](https://img.shields.io/badge/tests-352%20en%20navegador%20real-2e6f40?style=flat-square)](test/)
 [![Architecture](https://img.shields.io/badge/stack-Vanilla%20JS%20%2B%20Web%20Components-1f5e3b?style=flat-square)](docs/architecture.md)
 [![Storage](https://img.shields.io/badge/almacenamiento-File%20System%20Access%20%2B%20OPFS-1f5e3b?style=flat-square)](docs/storage.md)
 [![PWA Offline](https://img.shields.io/badge/PWA-100%25%20offline-1f5e3b?style=flat-square)](public/manifest.webmanifest)
@@ -97,11 +97,11 @@ Persistencia elegida por detección de capacidades ([`backend.js`](src/storage/b
 - **Contrato Inmutable `raw`**: La genealogía real rara vez tiene fechas exactas. Expresiones como `ABT 1885` (_hacia 1885_), `BEF MAY 1912` (_antes de mayo de 1912_) o `BET 1900 AND 1905` (_entre 1900 y 1905_) se traducen a intervalos de Día Juliano `[earliest, latest]` para comparar cronologías sin sobrescribir jamás el texto original.
 - **Filosofía `WARNING` frente a `ERROR`**: Solo se bloquean (`ERROR`) mutaciones estructuralmente imposibles en el grafo (ciclos de ascendencia, ser progenitor de uno mismo, más de 2 progenitores biológicos, referencias rotas). Las anomalías históricas —como matrimonios entre primos con cálculo automático del ancestro común, edades inusuales o fechas imprecisas— se muestran como advertencias (`WARNING`) navegables en el panel de Revisión ([`validation-rules.md`](docs/validation-rules.md)).
 
-### 7. Arquitectura Estricta, CSP y 334 Tests en Navegador Real ([`test/`](test))
+### 7. Arquitectura Estricta, CSP y 352 Tests en Navegador Real ([`test/`](test))
 
 - **Capas Unidireccionales Cumplidas por Linter**: `UI → Store → Domain → Storage`, impuestas mediante [`eslint.config.js`](eslint.config.js) (`no-restricted-imports`). `domain/` no importa nada del DOM ni de almacenamiento.
 - **CSP Estricta en Producción**: Sin estilos inline (`adoptedStyleSheets` exclusivamente), prohibición total de `innerHTML` con datos de usuario y cero peticiones de red externas ([`decisions.md`](docs/decisions.md)).
-- **334 Tests en Chromium Real**: Ejecutados con `@web/test-runner`, cubriendo OPFS real, streaming ZIP, casos límite de GEDCOM, geometría SVG, navegación por teclado (`roving tabindex`) y verificación automatizada de **contraste WCAG AA** en modo claro y oscuro ([`contrast.test.js`](test/contrast.test.js)).
+- **352 Tests en Chromium Real**: Ejecutados con `@web/test-runner`, cubriendo OPFS real, streaming ZIP, casos límite de GEDCOM, geometría SVG, navegación por teclado (`roving tabindex`) y verificación automatizada de **contraste WCAG AA** en modo claro y oscuro ([`contrast.test.js`](test/contrast.test.js)).
 
 ---
 
@@ -175,7 +175,7 @@ ances-tree/
 │   ├── storage/            # Persistencia: backend, project-store, zip (reader/writer/crc32), opfs, idb
 │   ├── store/              # Estado reactivo centralizado (store.js, actions.js)
 │   └── ui/                 # Web Components (components/) y tokens verificados WCAG AA (styles/)
-└── test/                   # 334 tests en navegador Chromium real mediante @web/test-runner
+└── test/                   # 352 tests en navegador Chromium real mediante @web/test-runner
 ```
 
 </details>
@@ -201,7 +201,7 @@ pnpm install
 # Iniciar servidor de desarrollo en http://localhost:5173/
 pnpm dev
 
-# Ejecutar los 334 tests en un navegador Chromium real
+# Ejecutar los 352 tests en un navegador Chromium real
 # (En Linux, define CHROME_PATH=/usr/bin/google-chrome si no se detecta automáticamente)
 CHROME_PATH=/usr/bin/google-chrome pnpm test
 

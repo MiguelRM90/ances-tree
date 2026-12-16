@@ -37,7 +37,10 @@ export { GEDCOM_FILE, decodeGedcom, readFileWithEncoding };
 
 const ZIP_TYPES = [{ description: 'AncesTree archive', accept: { 'application/zip': ['.zip'] } }];
 const GEDCOM_TYPES = [
-  { description: 'GEDCOM file', accept: { 'text/vnd.familysearch.gedcom': ['.ged'] } },
+  {
+    description: 'GEDCOM file',
+    accept: { 'text/vnd.familysearch.gedcom': ['.ged', '.gedcom'] },
+  },
 ];
 
 /**
@@ -65,28 +68,28 @@ export async function pickAndReadGedcom() {
   }
 
   const text = await readFileWithEncoding(file);
-  const result = importGedcom(text, { title: file.name.replace(/\.ged$/i, '') });
+  const result = importGedcom(text, { title: file.name.replace(/\.(ged|gedcom)$/i, '') });
 
-  if (result.counts.persons === 0) {
+  if (result.counts.persons === 0 && !result.hasHeader) {
     throw new StorageError('EMPTY_GEDCOM', 'No people found in that file');
   }
 
-  return { ...result, fileName: file.name };
+  return { ...result, fileName: file.name, bytes: file.size };
 }
 
 /** Exports a standalone .ged to wherever the platform can put one. Needs a gesture. */
-export async function exportGedcomFile(project) {
+export async function exportGedcomFile(project, { version = '5.5.1' } = {}) {
   const result = await saveFile({
     suggestedName: `${safeFileName(project.project.title)}.ged`,
     types: GEDCOM_TYPES,
     mime: 'text/plain',
     write: async (writable) => {
-      await writable.write(exportGedcom(project));
+      await writable.write(exportGedcom(project, { version }));
       await writable.close();
     },
   });
 
-  return result.ok ? { ok: true, persons: project.persons.length } : result;
+  return result.ok ? { ok: true, persons: project.persons.length, version } : result;
 }
 
 // --- Export ----------------------------------------------------------------

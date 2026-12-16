@@ -185,9 +185,9 @@ export function exportArchive() {
  * A projection of the project, not a copy of it: the format cannot hold
  * everything the model does (gedcom-mapping.md). The ZIP is the faithful copy.
  */
-export function exportGedcom() {
+export function exportGedcom(version = '5.5.1') {
   if (!store.isOpen) return Promise.resolve({ ok: false, reason: 'none' });
-  return exportGedcomFile(store.project);
+  return exportGedcomFile(store.project, { version });
 }
 
 /**
@@ -201,7 +201,10 @@ export function beginGedcomImport() {
 /** Saves an imported GEDCOM into a folder of its own and opens it. */
 export async function finishGedcomImport(result) {
   const saved = await createProjectFrom(result.project);
-  if (saved.ok) await store.adoptNew(saved.project, saved.dirHandle);
+  if (saved.ok) {
+    await store.adoptNew(saved.project, saved.dirHandle);
+    if (isBrowserStorage()) await requestPersistence();
+  }
   return { ...saved, warnings: result.warnings, counts: result.counts };
 }
 

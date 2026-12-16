@@ -13,7 +13,7 @@ No accounts · No cloud · No subscriptions · Zero runtime dependencies
 
 [![Deploy to GitHub Pages](https://github.com/MiguelRM90/ances-tree/actions/workflows/deploy.yml/badge.svg)](https://github.com/MiguelRM90/ances-tree/actions/workflows/deploy.yml)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-2e6f40?style=flat-square)](package.json)
-[![Browser Tests](<https://img.shields.io/badge/tests-334%20passing%20(Chromium)-2e6f40?style=flat-square>)](test/)
+[![Browser Tests](<https://img.shields.io/badge/tests-352%20passing%20(Chromium)-2e6f40?style=flat-square>)](test/)
 [![Architecture](https://img.shields.io/badge/stack-Vanilla%20JS%20%2B%20Web%20Components-1f5e3b?style=flat-square)](docs/architecture.md)
 [![Storage](https://img.shields.io/badge/storage-File%20System%20Access%20%2B%20OPFS-1f5e3b?style=flat-square)](docs/storage.md)
 [![PWA Offline](https://img.shields.io/badge/PWA-100%25%20offline-1f5e3b?style=flat-square)](public/manifest.webmanifest)
@@ -101,7 +101,7 @@ Capability-detected persistence ([`backend.js`](src/storage/backend.js)) with ze
 
 - **Enforced Unidirectional Layers**: `UI → Store → Domain → Storage`, enforced by [`eslint.config.js`](eslint.config.js) (`no-restricted-imports`). `domain/` imports zero DOM or storage APIs.
 - **Strict Production CSP**: No inline styles (`adoptedStyleSheets` only), no `innerHTML` with user data, and zero external network requests ([`decisions.md`](docs/decisions.md)).
-- **334 Real-Browser Tests**: Executed in headless Chromium via `@web/test-runner`, covering OPFS file streaming, ZIP round-tripping, GEDCOM edge cases, SVG edge geometry, keyboard roving `tabindex`, and automated **WCAG AA contrast ratio** verification across light and dark themes ([`contrast.test.js`](test/contrast.test.js)).
+- **352 Real-Browser Tests**: Executed in headless Chromium via `@web/test-runner`, covering OPFS file streaming, ZIP round-tripping, GEDCOM edge cases, SVG edge geometry, keyboard roving `tabindex`, and automated **WCAG AA contrast ratio** verification across light and dark themes ([`contrast.test.js`](test/contrast.test.js)).
 
 ---
 
@@ -175,7 +175,7 @@ ances-tree/
 │   ├── storage/            # Persistence: backend, project-store, zip (reader/writer/crc32), opfs, idb
 │   ├── store/              # Centralized reactive state (store.js, actions.js)
 │   └── ui/                 # Web Components (components/) and WCAG-verified tokens (styles/)
-└── test/                   # 334 real-browser tests executed via @web/test-runner in Chromium
+└── test/                   # 352 real-browser tests executed via @web/test-runner in Chromium
 ```
 
 </details>
@@ -201,7 +201,7 @@ pnpm install
 # Start development server at http://localhost:5173/
 pnpm dev
 
-# Run all 334 unit and integration tests in a real Chromium browser
+# Run all 352 unit and integration tests in a real Chromium browser
 # (On Linux, pass CHROME_PATH=/usr/bin/google-chrome if not auto-detected)
 CHROME_PATH=/usr/bin/google-chrome pnpm test
 

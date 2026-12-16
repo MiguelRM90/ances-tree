@@ -2,11 +2,16 @@ import { expect } from '@open-wc/testing';
 import { exportGedcom } from '../src/domain/gedcom/export.js';
 import {
   createParentChild,
+  createMediaObject,
+  mediaLink,
   ParentType,
   Certainty,
   UnionType,
+  MediaKind,
+  MediaRole,
   Sex,
 } from '../src/domain/model/factories.js';
+import { parseDate } from '../src/domain/date/parse.js';
 import {
   minimalFamily,
   mixedAdoptionFamily,
@@ -197,5 +202,62 @@ describe('GEDCOM export', () => {
     const text = write(project({}));
     expect(lines(text)[0]).to.equal('0 HEAD');
     expect(has(text, '0 TRLR')).to.equal(true);
+  });
+
+  describe('GEDCOM 7.0 export', () => {
+    const write7 = (data) => exportGedcom(data, { now: AT, version: '7.0' });
+
+    it('emits a strict GEDCOM 7.0 header without CHAR or FORM', () => {
+      const text = write7(minimalFamily().data);
+
+      expect(has(text, '2 VERS 7.0')).to.equal(true);
+      expect(has(text, '1 CHAR UTF-8')).to.equal(false);
+      expect(has(text, '2 FORM LINEAGE-LINKED')).to.equal(false);
+      expect(has(text, '1 SCHMA')).to.equal(false);
+      expect(has(text, '2 PEDI BIRTH')).to.equal(true);
+    });
+
+    it('declares used extension tags under 1 SCHMA after 1 SOUR', () => {
+      const p = person('Ana', { sex: Sex.FEMALE, born: '1980' });
+      p.secondLastName = 'López';
+      const text = write7(project({ persons: [p] }));
+
+      expect(has(text, '1 SCHMA')).to.equal(true);
+      expect(lines(text).some((l) => l.startsWith('2 TAG _SURN2 https://'))).to.equal(true);
+      expect(lines(text).indexOf('1 SOUR AncesTree')).to.be.below(lines(text).indexOf('1 SCHMA'));
+    });
+
+    it('uses uppercase AKA, IANA media types, leading-only @ escaping, and CONT without CONC', () => {
+      const subject = person('Ada', { sex: Sex.FEMALE, born: '1815' });
+      subject.alsoKnownAs = ['Countess of Lovelace'];
+      subject.notes = `email@example.com\n@handle\n${'word '.repeat(80).trim()}`;
+      const photo = createMediaObject({
+        kind: MediaKind.PHOTO,
+        path: 'photos/a1/ada.jpg',
+        mime: 'image/jpeg',
+        hash: 'sha256-1',
+        bytes: 10,
+        links: [mediaLink(subject.id, MediaRole.PORTRAIT)],
+      });
+      const text = write7(project({ persons: [subject], media: [photo] }));
+
+      expect(has(text, '2 TYPE AKA')).to.equal(true);
+      expect(has(text, '2 FORM image/jpeg')).to.equal(true);
+      expect(has(text, '1 NOTE email@example.com')).to.equal(true);
+      expect(has(text, '2 CONT @@handle')).to.equal(true);
+      expect(lines(text).some((l) => l.includes('CONC'))).to.equal(false);
+    });
+
+    it('exports free-text dates with DATE + PHRASE and omits empty NAME on nameless dated records', () => {
+      const datedNameless = person('', { born: 'Circa spring' });
+      datedNameless.firstName = '';
+      datedNameless.lastName = '';
+      datedNameless.birth = { date: parseDate('Circa spring'), place: '' };
+
+      const text = write7(project({ persons: [datedNameless] }));
+      expect(has(text, '1 NAME //')).to.equal(false);
+      expect(has(text, '2 DATE')).to.equal(true);
+      expect(has(text, '3 PHRASE Circa spring')).to.equal(true);
+    });
   });
 });

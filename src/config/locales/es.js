@@ -26,6 +26,7 @@ export const es = {
     newProject: 'Nueva familia',
     openProject: 'Abrir una carpeta',
     importArchive: 'Importar un ZIP',
+    importGedcom: 'Importar un GEDCOM',
     trySample: 'Probar con una familia de ejemplo',
     reopen: 'Reabrir',
     pickFolderHint: 'Elige una carpeta vacía. AncesTree creará dentro los archivos del proyecto.',
@@ -36,7 +37,7 @@ export const es = {
     // Almacenamiento del navegador: no hay selector de carpeta, así que la
     // lista la mantiene la propia aplicación.
     archives: 'Tus archivos',
-    noArchives: 'Todavía no hay ninguno. Empieza uno, o importa un ZIP que te hayan pasado.',
+    noArchives: 'Todavía no hay ninguno. Empieza uno, o importa un ZIP o un GEDCOM.',
     archiveMeta: (persons, savedAt) => {
       const who = `${persons} ${persons === 1 ? 'persona' : 'personas'}`;
       return savedAt ? `${who} · guardado ${savedAt}` : who;
@@ -97,7 +98,8 @@ export const es = {
     redo: 'Rehacer',
     exportZip: 'Exportar ZIP',
     importZip: 'Importar ZIP',
-    exportGedcom: 'Exportar GEDCOM',
+    exportGedcom: 'Exportar GEDCOM 5.5.1',
+    exportGedcom7: 'Exportar GEDCOM 7.0',
     importGedcom: 'Importar GEDCOM',
     review: 'Revisar',
     back: 'Volver al foco anterior',
@@ -130,6 +132,11 @@ export const es = {
     damaged: (n) =>
       `${n} ${n === 1 ? 'fichero estaba dañado' : 'ficheros estaban dañados'} y pueden estar incompletos`,
     gedcomWritten: (n) => `GEDCOM escrito · ${n} personas`,
+    gedcomSummary: (c) =>
+      c.media > 0
+        ? `${c.persons} personas · ${c.unions} uniones · ${c.media} medios`
+        : `${c.persons} personas · ${c.unions} uniones`,
+    openGedcomHint: 'Se guarda en un archivo nuevo aparte. No se toca nada de lo existente.',
     gedcomLossy:
       'GEDCOM no puede con todo lo que registra esta aplicación. El ZIP es la copia fiel.',
     gedcomRead: (c) => `Importadas ${c.persons} personas y ${c.unions} uniones`,

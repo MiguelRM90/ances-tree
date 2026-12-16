@@ -15,8 +15,10 @@ const styles = sheet(css);
 
 export class ImportDialog extends HTMLElement {
   #dialog;
+  #heading;
   #card;
-  #choices;
+  #merge;
+  #asNewHint;
 
   constructor() {
     super();
@@ -33,13 +35,46 @@ export class ImportDialog extends HTMLElement {
   open(inspection, canMerge) {
     const title = inspection.manifest?.title ?? S.archive.unnamedArchive;
 
+    this.#heading.textContent = S.archive.importTitle;
+    this.#asNewHint.textContent = S.archive.openAsNewHint;
+    this.#merge.hidden = !canMerge;
+
     this.#card.replaceChildren(
       el('span', { class: 'title', text: title }),
       el('span', { class: 'summary', text: S.archive.summary(inspection.counts) }),
       el('span', { class: 'summary', text: formatBytes(inspection.counts.bytes) }),
     );
 
-    this.#choices.firstElementChild.hidden = !canMerge;
+    this.#dialog.showModal();
+  }
+
+  /**
+   * @param {object} result  result of storage/archive.js pickAndReadGedcom()
+   */
+  openGedcom(result) {
+    const title = result.project?.project?.title || result.fileName || S.archive.unnamedArchive;
+    const meta = [
+      typeof result.bytes === 'number' ? formatBytes(result.bytes) : '',
+      result.version && result.version !== 'UNKNOWN' ? `GEDCOM ${result.version}` : '',
+      result.encoding && result.encoding !== 'UNKNOWN' ? result.encoding : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    this.#heading.textContent = S.toolbar.importGedcom;
+    this.#asNewHint.textContent = S.archive.openGedcomHint;
+    this.#merge.hidden = true;
+
+    const lines = [
+      el('span', { class: 'title', text: title }),
+      el('span', { class: 'summary', text: S.archive.gedcomSummary(result.counts) }),
+      meta ? el('span', { class: 'summary', text: meta }) : null,
+      result.warnings?.length > 0
+        ? el('span', { class: 'summary', text: S.archive.gedcomWarnings(result.warnings.length) })
+        : null,
+    ].filter(Boolean);
+
+    this.#card.replaceChildren(...lines);
     this.#dialog.showModal();
   }
 
@@ -56,10 +91,13 @@ export class ImportDialog extends HTMLElement {
       this.close();
     });
 
+    this.#heading = el('h2', { text: S.archive.importTitle, attrs: { id: 'import-title' } });
     this.#card = el('div', { class: 'card' });
 
     const merge = choiceButton(S.archive.mergeHere, S.archive.mergeHint);
     const asNew = choiceButton(S.archive.openAsNew, S.archive.openAsNewHint);
+    this.#merge = merge;
+    this.#asNewHint = asNew.querySelector('.hint');
 
     merge.addEventListener('click', () => {
       this.close();
@@ -70,7 +108,7 @@ export class ImportDialog extends HTMLElement {
       emit(this, 'import:new');
     });
 
-    this.#choices = el('div', { class: 'choices', children: [merge, asNew] });
+    const choices = el('div', { class: 'choices', children: [merge, asNew] });
 
     const cancel = el('button', { text: S.editor.cancel, attrs: { type: 'button' } });
     cancel.addEventListener('click', () => this.close());
@@ -79,10 +117,10 @@ export class ImportDialog extends HTMLElement {
       el('div', {
         class: 'body',
         children: [
-          el('h2', { text: S.archive.importTitle, attrs: { id: 'import-title' } }),
+          this.#heading,
           this.#card,
           el('p', { class: 'summary', text: S.archive.chooseStrategy }),
-          this.#choices,
+          choices,
         ],
       }),
       el('footer', { children: [cancel] }),

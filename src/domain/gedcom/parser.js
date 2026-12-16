@@ -31,6 +31,7 @@ export function parseGedcom(text) {
 
   // A byte-order mark survives more round trips than anyone expects.
   const lines = text.replace(/^﻿/, '').split(/\r\n|\r|\n/);
+  const isGedcom7 = detectGedcomVersion(lines).startsWith('7.');
 
   lines.forEach((raw, index) => {
     if (raw.trim() === '') return;
@@ -45,7 +46,7 @@ export function parseGedcom(text) {
     const node = {
       tag: match[3].toUpperCase(),
       xref: match[2] ?? '',
-      value: unescapeAt(match[4] ?? ''),
+      value: unescapeAt(match[4] ?? '', isGedcom7),
       children: [],
       line: index + 1,
     };
@@ -82,8 +83,42 @@ export function parseGedcom(text) {
   };
 }
 
-/** `@@` is how a literal at-sign is written inside a value. */
-const unescapeAt = (value) => value.replace(/@@/g, '@');
+/**
+ * GEDCOM 5.5.1 escapes every literal `@` as `@@`; GEDCOM 7.0 escapes only a
+ * leading `@` (`@@` at the start of a line value).
+ */
+const unescapeAt = (value, isGedcom7 = false) =>
+  isGedcom7 ? value.replace(/^@@/, '@') : value.replace(/@@/g, '@');
+
+function detectGedcomVersion(lines) {
+  let inHead = false;
+  let inGedc = false;
+
+  for (const raw of lines) {
+    if (raw.trim() === '') continue;
+    const match = LINE.exec(raw);
+    if (!match) continue;
+
+    const level = Number(match[1]);
+    const tag = match[3].toUpperCase();
+
+    if (level === 0) {
+      if (inHead) break;
+      if (tag === 'HEAD') {
+        inHead = true;
+        inGedc = false;
+        continue;
+      }
+      break;
+    }
+
+    if (!inHead) continue;
+    if (level === 1) inGedc = tag === 'GEDC';
+    else if (level === 2 && inGedc && tag === 'VERS') return (match[4] ?? '').trim() || 'UNKNOWN';
+  }
+
+  return 'UNKNOWN';
+}
 
 export const child = (node, tag) => node?.children.find((c) => c.tag === tag) ?? null;
 export const children = (node, tag) => node?.children.filter((c) => c.tag === tag) ?? [];

@@ -21,6 +21,7 @@ export const en = {
     newProject: 'New family',
     openProject: 'Open a folder',
     importArchive: 'Import a ZIP',
+    importGedcom: 'Import a GEDCOM',
     trySample: 'Try with a sample family',
     reopen: 'Reopen',
     pickFolderHint: 'Choose an empty folder. AncesTree will create the project files inside it.',
@@ -30,7 +31,7 @@ export const en = {
 
     // Browser storage: there is no folder picker, so the app keeps the list.
     archives: 'Your archives',
-    noArchives: 'No archives yet. Start one, or import a ZIP somebody sent you.',
+    noArchives: 'No archives yet. Start one, or import a ZIP or GEDCOM.',
     archiveMeta: (persons, savedAt) => {
       const who = `${persons} ${persons === 1 ? 'person' : 'people'}`;
       return savedAt ? `${who} · saved ${savedAt}` : who;
@@ -89,7 +90,8 @@ export const en = {
     redo: 'Redo',
     exportZip: 'Export ZIP',
     importZip: 'Import ZIP',
-    exportGedcom: 'Export GEDCOM',
+    exportGedcom: 'Export GEDCOM 5.5.1',
+    exportGedcom7: 'Export GEDCOM 7.0',
     importGedcom: 'Import GEDCOM',
     review: 'Review',
     back: 'Back to previous focus',
@@ -120,6 +122,11 @@ export const en = {
       `Imported · ${added.persons} people, ${added.unions} unions, ${added.media} media added`,
     imported: 'Archive imported',
     gedcomWritten: (n) => `GEDCOM written · ${n} people`,
+    gedcomSummary: (c) =>
+      c.media > 0
+        ? `${c.persons} people · ${c.unions} unions · ${c.media} media`
+        : `${c.persons} people · ${c.unions} unions`,
+    openGedcomHint: 'Saves into a new archive folder of its own. Nothing existing is touched.',
     gedcomRead: (c) => `Imported ${c.persons} people and ${c.unions} unions`,
     gedcomWarnings: (n) => `${n} ${n === 1 ? 'line was' : 'lines were'} not understood`,
     gedcomEncoding: (enc) =>

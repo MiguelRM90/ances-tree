@@ -240,5 +240,64 @@ describe('Modal Dialogs Backdrop and Cancellation Behaviour', () => {
       dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
       expect(dialog.open).to.be.false;
     });
+
+    it('visually hides the merge button when no project is open', () => {
+      const inspection = {
+        manifest: { title: 'Test Archive' },
+        counts: { persons: 5, unions: 2, parentChildren: 4, media: 1, bytes: 1024 },
+      };
+      importDialog.open(inspection, false);
+
+      const mergeBtn = Array.from(importDialog.shadowRoot.querySelectorAll('button.choice')).find(
+        (btn) => btn.querySelector('.label')?.textContent === S.archive.mergeHere,
+      );
+      expect(mergeBtn.hidden).to.be.true;
+      expect(window.getComputedStyle(mergeBtn).display).to.equal('none');
+    });
+
+    it('opens a GEDCOM summary, hides merge, and emits import:new on confirmation', () => {
+      let emitted = false;
+      importDialog.addEventListener('import:new', () => {
+        emitted = true;
+      });
+
+      importDialog.openGedcom({
+        fileName: 'royal92.ged',
+        bytes: 2048,
+        version: '5.5.1',
+        encoding: 'UTF-8',
+        warnings: [{ reason: 'UNKNOWN_SEX' }],
+        project: { project: { title: 'Royal Family' } },
+        counts: { persons: 12, unions: 4, parentChildren: 10, media: 0 },
+      });
+
+      const dialog = importDialog.shadowRoot.querySelector('dialog');
+      expect(dialog.open).to.be.true;
+      expect(importDialog.shadowRoot.querySelector('h2').textContent).to.equal(
+        S.toolbar.importGedcom,
+      );
+
+      const cardText = importDialog.shadowRoot.querySelector('.card').textContent;
+      expect(cardText).to.include('Royal Family');
+      expect(cardText).to.include(S.archive.gedcomSummary({ persons: 12, unions: 4, media: 0 }));
+      expect(cardText).to.include('GEDCOM 5.5.1');
+      expect(cardText).to.include('UTF-8');
+      expect(cardText).to.include(S.archive.gedcomWarnings(1));
+
+      const choices = Array.from(importDialog.shadowRoot.querySelectorAll('button.choice'));
+      const mergeBtn = choices.find(
+        (btn) => btn.querySelector('.label')?.textContent === S.archive.mergeHere,
+      );
+      const asNewBtn = choices.find(
+        (btn) => btn.querySelector('.label')?.textContent === S.archive.openAsNew,
+      );
+
+      expect(mergeBtn.hidden).to.be.true;
+      expect(window.getComputedStyle(mergeBtn).display).to.equal('none');
+
+      asNewBtn.click();
+      expect(dialog.open).to.be.false;
+      expect(emitted).to.be.true;
+    });
   });
 });

@@ -159,8 +159,10 @@ Available mechanisms, in order of preference:
 ### Import
 
 - `FAMC` + `PEDI` → one `ParentChild` **for each** parent present in that `FAM`, all with the same `type`
-- If there is an `ADOP` event with `FAMC`/`ADOP` (7.0), it is used to assign different types to each parent
-- `certainty` does not exist in GEDCOM: it always comes in as `CONFIRMED`
+- `FAMC` + `STAT` (7.0): `DISPROVEN` skips the link; `CHALLENGED` sets `certainty` to `DISPUTED`
+- If there is an `ADOP` event with `FAMC`/`ADOP` (7.0), it is used to assign `ADOPTED` per parent (`HUSB`, `WIFE`, or `BOTH`)
+- `certainty` does not exist in 5.5.1: it defaults to `CONFIRMED` unless `_CERT` or 7.0 `STAT CHALLENGED` is present
+- `@VOID@` pointers (7.0) and shared notes (`SNOTE`, 7.0) are handled cleanly; in 7.0 only leading `@@` at the start of a line value is unescaped
 
 ---
 
@@ -271,7 +273,7 @@ The separation is preserved in the `_SURN2` extension, so that our own import ca
 | `family.ged` included in every exported ZIP    | ✅ Done    |
 | Import: tolerant lexer and parser              | ✅ Done    |
 | Import of `INDI` + `FAM` + `OBJE`              | ✅ Done    |
-| 7.0 export                                     | ❌ Pending |
+| 7.0 export                                     | ✅ Done    |
 | Test corpus with files from other applications | ❌ Pending |
 
 **Round-trip verified on 10,000 people**: 2.87 MB of GEDCOM, exported and imported with **0 warnings**, and 9,971 people / 4,266 unions / 14,432 links identical on both sides. All names, all literal dates, the 591 placeholder persons, and the 8,442 nationalities survive.
