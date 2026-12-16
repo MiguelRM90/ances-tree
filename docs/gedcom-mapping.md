@@ -1,6 +1,6 @@
 # GEDCOM ↔ Model Mapping
 
-> Related documents: [data-model.md](data-model.md) (the native model) · [decisions.md](decisions.md#gedcom-import) (parser and security) · [storage.md](storage.md)
+> Related documents: [data-model.md](data-model.md) (the native model) · [gedcom-roadmap.md](gedcom-roadmap.md) (GEDCOM structures not yet stored) · [decisions.md](decisions.md#gedcom-import) (parser and security) · [storage.md](storage.md)
 
 GEDCOM is **phase 2**, but this table is written **before the model is finalized**, because it determines which fields must exist. A field with no GEDCOM counterpart is not necessarily a mistake, but that has to be a conscious decision and not an oversight.
 
@@ -219,7 +219,7 @@ The relative path works because the `.ged` lives **inside the same folder or ZIP
 
 ## What does NOT fit in GEDCOM
 
-These fields exist only in `family.json`. They are listed here to make clear why the ZIP —and not the `.ged`— is the real copy.
+These fields exist only in `family.json`. They are listed here to make clear why the ZIP —and not the `.ged`— is the real copy. (For the reverse catalog — standard GEDCOM structures that AncesTree does not yet store in `family.json` — see [gedcom-roadmap.md](gedcom-roadmap.md).)
 
 | Field                                       | Export destination                | Recoverable on re-import |
 | ------------------------------------------- | --------------------------------- | ------------------------ |

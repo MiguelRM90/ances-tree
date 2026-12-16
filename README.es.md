@@ -188,6 +188,7 @@ La documentación técnica completa se encuentra en [`docs/`](docs/README.md):
 - [**Almacenamiento y Formato ZIP**](docs/storage.md) — Modos `DISK` vs `BROWSER` (OPFS), streaming ZIP y copias de seguridad.
 - [**Catálogo de Reglas de Validación**](docs/validation-rules.md) — Tabla completa de reglas `ERROR`, `WARNING` e `INFO`.
 - [**Mapeo GEDCOM 5.5.1 / 7.0**](docs/gedcom-mapping.md) — Conversión bidireccional y soporte de codificaciones.
+- [**Hoja de Ruta GEDCOM**](docs/gedcom-roadmap.md) — Estructuras estándar GEDCOM aún no persistidas en `family.json` (eventos, fuentes, citas, etc.).
 - [**Decisiones Técnicas y CSP**](docs/decisions.md) — Por qué Web Components puros, cero dependencias y CSP estricta.
 
 ---

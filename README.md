@@ -188,6 +188,7 @@ Detailed specifications are maintained in [`docs/`](docs/README.md):
 - [**Storage & Archive Format**](docs/storage.md) — `DISK` vs `BROWSER` (OPFS) modes, streaming ZIP, and backups.
 - [**Validation Rules Catalog**](docs/validation-rules.md) — Complete table of `ERROR`, `WARNING`, and `INFO` rules.
 - [**GEDCOM 5.5.1 / 7.0 Mapping**](docs/gedcom-mapping.md) — Bidirectional conversion and encoding support.
+- [**GEDCOM Capabilities Roadmap**](docs/gedcom-roadmap.md) — Standard GEDCOM structures not yet persisted in `family.json` (events, sources, citations, etc.).
 - [**Technical Decisions & CSP**](docs/decisions.md) — Rationale behind Web Components, zero deps, and strict CSP.
 
 ---
